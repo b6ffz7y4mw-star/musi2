@@ -446,7 +446,7 @@ body.ear #tr>*:not(#home){display:none!important}
       <div class="tools">
         <div class="seg" role="group" aria-label="置く音の強さ"><span>置く音の強さ</span><button class="qm" data-help="pen" aria-label="置く音の強さの説明">?</button><button data-pen="1">ふつう</button><button data-pen="2">強く</button><button data-pen="3">弱く</button></div>
         <div class="seg half" role="group" aria-label="表示するマス"><span>表示</span><button data-hf="0">1〜8</button><button data-hf="1">9〜16</button></div>
-        <div class="seg" role="group" aria-label="メロディに使う音"><span>メロディの音</span><button class="qm" data-help="scale" aria-label="メロディの音の説明">?</button><button data-sc="penta">5音</button><button data-sc="major">7音</button></div>
+        <div class="seg" role="group" aria-label="メロディに使う音"><span>メロディの音</span><button class="qm" data-help="scale" aria-label="メロディの音の説明">?</button><button data-sc="penta">5音</button><button data-sc="major">7音</button><button data-sc="chrom">半音も</button></div>
       </div>
       <p class="rot" id="rot">スマホを<strong>横向き</strong>にすると、16マス全部が見えて作りやすくなります。縦向きのときは「表示」で前半と後半を切り替えてね。</p>
       <div class="scroll"><div class="grid" id="grid"></div></div>
@@ -486,8 +486,10 @@ body.ear #tr>*:not(#home){display:none!important}
 const N=16,MAXB=16;
 const CH={C:[60,64,67],Dm:[62,65,69],Em:[64,67,71],F:[65,69,72],G:[67,71,74],Am:[69,72,76],Cmaj7:[60,64,67,71],Dm7:[62,65,69,72],Em7:[64,67,71,74],Fmaj7:[65,69,72,76],G7:[67,71,74,77],Am7:[69,72,76,79],E7:[64,68,71,74],Fm:[65,68,72],Gsus4:[67,72,74]};
 const CHG=[['基本',['C','Dm','Em','F','G','Am']],['セブンス',['Cmaj7','Dm7','Em7','Fmaj7','G7','Am7']],['スパイス',['E7','Fm','Gsus4']]];
-const MEL=[{n:'高いミ',m:88,p:1},{n:'高いレ',m:86,p:1},{n:'高いド',m:84,p:1},{n:'シ',m:83,p:0},{n:'ラ',m:81,p:1},{n:'ソ',m:79,p:1},{n:'ファ',m:77,p:0},{n:'ミ',m:76,p:1},{n:'レ',m:74,p:1},{n:'ド',m:72,p:1}];
+const MEL=[{n:'高いミ',m:88,p:1},{n:'高いレ',m:86,p:1},{n:'高いド',m:84,p:1},{n:'シ',m:83,p:0},{n:'ラ',m:81,p:1},{n:'ソ',m:79,p:1},{n:'ファ',m:77,p:0},{n:'ミ',m:76,p:1},{n:'レ',m:74,p:1},{n:'ド',m:72,p:1},{n:'高いレ♯',m:87,p:0,c:1},{n:'高いド♯',m:85,p:0,c:1},{n:'ラ♯',m:82,p:0,c:1},{n:'ソ♯',m:80,p:0,c:1},{n:'ファ♯',m:78,p:0,c:1},{n:'レ♯',m:75,p:0,c:1},{n:'ド♯',m:73,p:0,c:1}];
 const M5=[4,5,7,8,9];
+const ORD=MEL.map((m,j)=>j).sort((a,b)=>MEL[b].m-MEL[a].m);
+const vis=(x,sc)=>x.c?sc==='chrom':!!(x.p||sc==='major'||sc==='chrom');
 const DR=[{k:'kick',n:'キック'},{k:'snare',n:'スネア'},{k:'clap',n:'クラップ'},{k:'hat',n:'ハイハット'},{k:'ohat',n:'オープンハット'},{k:'tom',n:'タム'}];
 const PARTS={dr:{n:'ドラム',c:'var(--dr)'},ch:{n:'コード',c:'var(--ch)'},ba:{n:'ベース',c:'var(--ba)'},me:{n:'メロディ',c:'var(--me)'}};
 const SEC={I:{n:'イントロ',d:'曲の入口',c:'#7d7c76'},A:{n:'Aメロ',d:'落ち着いた始まり',c:'#2f6f73'},B:{n:'Bメロ',d:'サビへの助走',c:'#6b4fa0'},S:{n:'サビ',d:'一番の盛り上がり',c:'#e0480f'},C:{n:'Cメロ',d:'ちがう景色',c:'#9a5b1e'},O:{n:'アウトロ',d:'曲の締めくくり',c:'#4a4c57'}};
@@ -523,7 +525,7 @@ function fixPat(p){
  p=p&&typeof p==='object'?p:pat();const o={};
  DR.forEach(x=>o[x.k]=fixRow(p[x.k]));o.bass=fixRow(p.bass);
  o.chords=Array.isArray(p.chords)&&p.chords.length===4?p.chords.map(c=>CH[c]?c:''):['','','',''];
- const m=Array.isArray(p.mel)?p.mel:[];o.mel=m.length===5?m5(m.map(fixRow)):m.length===MEL.length?m.map(fixRow):MEL.map(z);
+ const m=Array.isArray(p.mel)?p.mel:[];o.mel=m.length===5?m5(m.map(fixRow)):m.length>=10&&m.length<=MEL.length?MEL.map((_,j)=>m[j]?fixRow(m[j]):z()):MEL.map(z);
  return o;
 }
 function fixProj(d){
@@ -536,7 +538,7 @@ function fixProj(d){
  o.wave={};for(const p in DEFW)o.wave[p]=SOUNDS[d.wave?.[p]]?d.wave[p]:DEFW[p];
  o.fx={rev:cl(d.fx?.rev,0,100,20),dly:cl(d.fx?.dly,0,100,25)};
  o.len={ba:cl(d.len?.ba,1,8,2),me:cl(d.len?.me,1,8,2)};
- o.scale=d.scale==='major'?'major':'penta';
+ o.scale=['major','chrom'].includes(d.scale)?d.scale:'penta';
  return o;
 }
 const demo=()=>{const d=proj();d.bpm=100;d.swing=8;
@@ -700,8 +702,8 @@ function renderGrid(){
  s+='<div class="gl"><i style="background:var(--ch)"></i>コード</div>'+p.chords.map((c,j)=>`<select class="cs" data-s="${j}" aria-label="${j+1}拍目のコード"><option value="">—</option>${CHG.map(g=>`<optgroup label="${g[0]}">${g[1].map(k=>`<option${k===c?' selected':''}>${k}</option>`).join('')}</optgroup>`).join('')}</select>`).join('');
  s+=head('ba','コードのルート音が鳴る');
  s+=cells(h,'bass',0,p.bass,'var(--ba)','ベース');
- s+=head('me',d.scale==='major'?'ドレミファソラシ（7音）':'ド・レ・ミ・ソ・ラ（5音）');
- MEL.forEach((m,r)=>{if(m.p||d.scale==='major'||cnt(p.mel[r]))s+=cells(h,'mel',r,p.mel[r],'var(--me)',m.n,r<3)});
+ s+=head('me',d.scale==='chrom'?'半音もふくむ12音（♯は黒鍵の音）':d.scale==='major'?'ドレミファソラシ（7音）':'ド・レ・ミ・ソ・ラ（5音）');
+ ORD.forEach(r=>{const m=MEL[r];if(vis(m,d.scale)||cnt(p.mel[r]))s+=cells(h,'mel',r,p.mel[r],'var(--me)',m.n,m.m>=84)});
  grid.innerHTML=s.replace('</i>オープンハット</div>','</i><span class="lf">オープンハット</span><span class="ls">オープンH</span></div>');
  const hv=PORT.matches;grid.classList.toggle('hv',hv);
  if(hv){const a=S.half?8:0;grid.querySelectorAll('[data-i],[data-n],[data-s]').forEach(e=>{const i=e.dataset.s!==undefined?e.dataset.s*4:+(e.dataset.i??e.dataset.n);e.hidden=i<a||i>=a+8})}
@@ -726,7 +728,7 @@ function renderOv(){
  const ov=$('ov');ov.hidden=!S.ov;$('ovt').textContent=S.ov?'曲の全体図を閉じる':'曲の全体図を見る';$('ovt').setAttribute('aria-expanded',!!S.ov);
  if(!S.ov)return;const d=D(),order=d.song;
  if(!order.length){ovEl().innerHTML='<span class="empty">曲の構成にセクションを並べると、ここに全体図が出ます</span>';return}
- const mr=MEL.map((m,j)=>j).filter(j=>MEL[j].p||order.some(k=>cnt(d.sec[k].mel[j])));
+ const mr=ORD.filter(j=>MEL[j].p||order.some(k=>cnt(d.sec[k].mel[j])));
  const row=(a,c)=>a.map(v=>v?`<i class="on${v===3?' w':''}" style="--k:${c}"></i>`:'<i></i>').join('');
  ovEl().innerHTML=order.map((k,j)=>{const p=d.sec[k];
   const g=DR.map(x=>row(p[x.k],'var(--dr)')).join('')+'<i class="sp"></i>'+row(p.bass,'var(--ba)')+'<i class="sp"></i>'+mr.map(r=>row(p.mel[r],'var(--me)')).join('');
@@ -803,7 +805,7 @@ const HELP={
  bpm:{t:'テンポ（BPM）',w:'BPMは「1分間に何拍あるか」を表す数字で、曲の速さを決めます。',u:'曲が速くなり、元気で勢いのある感じになります。上げすぎると、せわしなく聞こえます。',d:'曲がゆっくりになり、落ち着いた、しっとりした感じになります。下げすぎると、間のびして聞こえます。',tip:'ジャンルの目安：バラード 60〜80、ヒップホップ 85〜95、ポップス 100〜130、ハウス 120〜128。',r:'v-bpm',st:10,min:60,max:160,mk:[[68,'ゆっくり'],[115,'ポップス'],[150,'速い曲']],get:d=>d.bpm},
  swing:{t:'スウィング',w:'2つで1組の音のうち、後ろの音（偶数番目のマス）を少し遅らせて、リズムを「はねさせる」設定です。',u:'「タッタ・タッタ」と、はずむリズムになります。40%以上で、はっきりはねたシャッフルのノリになります。',d:'0%に近いほど、まっすぐ、きっちりした機械的なリズムになります。',tip:'10〜20%にすると、ほんのり人間らしいノリが出ます。ジャズやヒップホップでよく使われます。',r:'v-swing',st:10,min:0,max:60,u2:'%',mk:[[0,'まっすぐ'],[15,'ほんのり'],[45,'シャッフル']],get:d=>d.swing},
  pen:{t:'置く音の強さ',w:'これから置く音を、どのくらいの強さで鳴らすかを選びます。音の強さのことを「ベロシティ」といいます。',u:'「強く」で置いた音は、白い点のついた大きな音になります。目立たせたい音（アクセント）に使います。',d:'「弱く」で置いた音は、色の薄い小さな音になります。細かいノリを出す「ゴーストノート」に使います。',tip:'ハイハットの拍の頭（1・5・9・13番目）を「強く」、それ以外を「弱く」にするだけで、人が叩いたような生き生きしたリズムになります。'},
- scale:{t:'メロディの音',w:'メロディの段に、どの音を並べるかを選びます。',u:'「7音」にすると、ファとシも使えるようになります（ドレミファソラシ＝メジャースケール）。表現の幅が広がりますが、コードとぶつかりやすくなります。',d:'「5音」はド・レ・ミ・ソ・ラだけ（ペンタトニック）。どこに置いても大きく外れないので、はじめはこちらがおすすめです。',tip:'ファとシは、短く通り過ぎる音として使うのがコツです。'},
+ scale:{t:'メロディの音',w:'メロディの段に、どの音を並べるかを選びます。',u:'「7音」にすると、ファとシも使えるようになります（ドレミファソラシ＝メジャースケール）。「半音も」にすると、ド♯やファ♯など、ピアノの黒鍵の音も使えます。おしゃれな音や切ない音が出せますが、とてもぶつかりやすいので少しずつ使ってみよう。表現の幅が広がりますが、コードとぶつかりやすくなります。',d:'「5音」はド・レ・ミ・ソ・ラだけ（ペンタトニック）。どこに置いても大きく外れないので、はじめはこちらがおすすめです。',tip:'ファとシは、短く通り過ぎる音として使うのがコツです。'},
  wave:{t:'音色',w:'パートごとに、どんな楽器の音で鳴らすかを選びます。',u:'ピアノ・ストリングス・ブラスなどの「楽器」は、本物の楽器らしい鳴り方になります。コードはピアノやエレピ、メロディはフルートやベル、ベースはエレキベースが合わせやすいです。',d:'「シンセの波形」は電子音です。サイン波は丸く、矩形波はゲーム機のようなピコピコ、ノコギリ波はギラギラした音になります。',tip:'同じメロディでも、音色を変えるだけで曲の雰囲気ががらりと変わります。'},
  'len-ba':{t:'ベースの音の長さ',w:'ベースの1つの音を、何マス分のばすかを決めます。',u:'音が長くのびて、なめらかにつながった、どっしりした感じになります。',d:'音が短く切れて、はずむような歯切れのいい感じになります。',tip:'ダンス系は短め（1〜2マス）、バラードは長め（4マス以上）が合います。',r:'n-ba',st:1,min:1,max:8,u2:'マス',get:d=>d.len.ba},
  'len-me':{t:'メロディの音の長さ',w:'メロディの1つの音を、何マス分のばすかを決めます。',u:'歌うように、なめらかにつながったメロディになります（レガート）。',d:'ポンポンと短く切れた、はずむメロディになります（スタッカート）。',tip:'音と音の間がたくさん空いているメロディは、長めにするとつながって聞こえます。',r:'n-me',st:1,min:1,max:8,u2:'マス',get:d=>d.len.me},
@@ -855,7 +857,7 @@ function analyze(x,sr,bpm,bars){
  const vm=fr.filter(f=>f.m!==null).map(f=>f.m).sort((a,b)=>a-b);
  if(vm.length<5)return null;
  const med=vm[vm.length>>1],shift=Math.round((79-med)/12)*12;
- const allow=MEL.map((m,j)=>j).filter(j=>MEL[j].p||S.F.scale==='major');
+ const allow=ORD.filter(j=>vis(MEL[j],S.F.scale));
  const snap=m=>{m+=shift;while(m>89.5)m-=12;while(m<70.5)m+=12;let bj=allow[0],bd=99;allow.forEach(j=>{const d=Math.abs(MEL[j].m-m);if(d<bd){bd=d;bj=j}});return bj};
  const sd=60/bpm/4,NS=bars*16,st=Array.from({length:NS},()=>({f:[],v:[]}));
  fr.forEach(f=>{const k=Math.floor(f.t/sd);if(k>=0&&k<NS){st[k].f.push(f);if(f.m!==null)st[k].v.push(f.m)}});
@@ -869,8 +871,8 @@ function analyze(x,sr,bpm,bars){
 function drawHum(){
  const cv=$('hcv'),dpr=window.devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;if(!w)return;cv.width=w*dpr;cv.height=h*dpr;
  const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
- const r=H.res,bars=r?r.bars:H.bars,allow=r?r.allow:MEL.map((m,j)=>j).filter(j=>MEL[j].p||S.F.scale==='major'),L0=56,top=22,bot=h-8;
- const lo=MEL[MEL.length-1].m-1.5,hi=MEL[0].m+1.5,y=m=>top+(hi-m)/(hi-lo)*(bot-top),NS=bars*16,cw=(w-L0)/NS,x=i=>L0+i*cw;
+ const r=H.res,bars=r?r.bars:H.bars,allow=r?r.allow:ORD.filter(j=>vis(MEL[j],S.F.scale)),L0=56,top=22,bot=h-8;
+ const lo=72-1.5,hi=88+1.5,y=m=>top+(hi-m)/(hi-lo)*(bot-top),NS=bars*16,cw=(w-L0)/NS,x=i=>L0+i*cw;
  const cs=getComputedStyle(document.body),mut=cs.getPropertyValue('--mut').trim()||'#99a0ad',me=cs.getPropertyValue('--me').trim()||'#ff4f8f',ln=cs.getPropertyValue('--line').trim()||'#33373f';
  g.font='600 12px sans-serif';g.textBaseline='middle';
  allow.forEach(j=>{const yy=y(MEL[j].m);g.fillStyle=mut;g.fillText(MEL[j].n,6,yy);g.strokeStyle='rgba(255,255,255,.06)';g.beginPath();g.moveTo(L0,yy);g.lineTo(w,yy);g.stroke()});
@@ -1396,7 +1398,7 @@ function ruleReview(){
   let st=0,fit=0,bad=null;
   melK.forEach(k=>{const p=d.sec[k];for(let i=0;i<N;i+=4)p.mel.forEach((r,j)=>{if(!r[i])return;const c=p.chords[i/4];if(!c)return;
    const pcs=CH[c].map(m=>m%12),n=MEL[j].m%12;st++;if(pcs.includes(n)){fit++;return}
-   if(!bad&&pcs.some(pc=>(n-pc+12)%12===1)){let to=null,dist=99;MEL.forEach(x=>{const dd=Math.abs(x.m-MEL[j].m);if((x.p||d.scale==='major')&&pcs.includes(x.m%12)&&dd<dist){dist=dd;to=x.n}});bad={k,i,n:MEL[j].n,c,to}}})});
+   if(!bad&&pcs.some(pc=>(n-pc+12)%12===1)){let to=null,dist=99;MEL.forEach(x=>{const dd=Math.abs(x.m-MEL[j].m);if(vis(x,d.scale)&&pcs.includes(x.m%12)&&dd<dist){dist=dd;to=x.n}});bad={k,i,n:MEL[j].n,c,to}}})});
   if(st>=2&&fit/st>=.6)G.push('拍の頭のメロディがコードの音と合っていて、きれいに響いています。');
   if(bad&&bad.to)tip(6,`${nm(bad.k)}の${bad.i+1}番目の「${bad.n}」は、そのときのコード ${bad.c} とぶつかりぎみです。「${bad.to}」に動かすと、なじみます。`);
   const dense=melK.find(k=>{let n=0;for(let i=0;i<N;i++)if(d.sec[k].mel.some(r=>r[i]))n++;return n>=13});
