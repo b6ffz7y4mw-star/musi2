@@ -452,7 +452,7 @@ body.ear #tr>*:not(#home){display:none!important}
       <div class="scroll"><div class="grid" id="grid"></div></div>
     </div>
     <div class="mix"><h3>ミックス<span>テンポ・スウィングと各パートの音量</span></h3><div class="mixg" id="mix"></div></div>
-    <div class="mix"><h3>音色とエフェクト<span>楽器や波形を変えると、曲の雰囲気ががらりと変わります</span></h3><div class="mixg" id="snd"></div></div>
+    <div class="mix"><h3>音色とエフェクト<span>楽器や波形を変えると、曲の雰囲気ががらりと変わります</span></h3><div class="mixg" id="snd"></div><label class="hck"><input type="checkbox" id="real"> リアルな楽器の音を使う（録音した音の素材。はじめて使う楽器は、読み込みに少し時間がかかります）</label><p class="foot">楽器の音：FluidR3 GM SoundFont（Frank Wen 作、CC BY 3.0）の音を加工して使っています。シンセの波形とドラムはアプリの中で作った音です。</p></div>
     <div class="mix" id="ai"><h3>曲の講評<span>いまの曲をチェックして、良いところと次に試すことを教えます</span></h3>
       <div class="sh"><button class="bt p" id="rvgo">講評する</button></div>
       <div id="aiopt" hidden>
@@ -1091,7 +1091,7 @@ function build(ctx){
  o.noise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.5),ctx.sampleRate);const d=o.noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
  return o;
 }
-function initAudio(){if(LIVE)return;LIVE=build(new (window.AudioContext||window.webkitAudioContext)());X=LIVE;setVols();setFx()}
+function initAudio(){if(LIVE)return;LIVE=build(new (window.AudioContext||window.webkitAudioContext)());X=LIVE;setVols();setFx();if(REAL)[S.F,S.L].forEach(d=>d&&Object.values(d.wave).forEach(smpLoad))}
 function setVols(o=LIVE){if(!o)return;for(const p in PARTS)o.G[p].gain.value=(D().vol[p]/100)**1.6}
 function setFx(o=LIVE){if(!o)return;o.revS.gain.value=D().fx.rev/100*.9;o.dlyS.gain.value=D().fx.dly/100*.7}
 const hz=m=>440*2**((m-69)/12);
@@ -1107,7 +1107,21 @@ const DS={
  tom:(t,v)=>osc(t,'sine',210,105,.25,.75*v,.35)
 };
 function tone(t,m,type,dest,v,len,cut){if(INST[type])return inst(t,m,INST[type],dest,v,len,cut);const A=X.A,o=A.createOscillator(),f=A.createBiquadFilter(),g=A.createGain();o.type=type;o.frequency.value=hz(m);f.type='lowpass';f.frequency.value=cut;f.Q.value=3;env(g,t,.01,v*WG[type],len);o.connect(f);f.connect(g);g.connect(dest);o.start(t);o.stop(t+len+.05)}
+for(const k in INST)INST[k].k=k;
+const SMP={},SMPL={},SRNG={ebass:[24,57],synbass:[24,57]};
+let REAL=localStorage.getItem('musi-real')!=='0';
+{const rb=document.getElementById('real');rb.checked=REAL;rb.addEventListener('change',()=>{REAL=rb.checked;try{localStorage.setItem('musi-real',REAL?'1':'0')}catch(e){}if(REAL&&LIVE)Object.values(D().wave).forEach(smpLoad)})}
+function smpLoad(k){if(SMPL[k]||!LIVE||!INST[k])return;SMPL[k]=1;const [lo,hi]=SRNG[k]||[48,93],ps=[];
+ for(let m=lo;m<=hi;m+=3)ps.push(fetch('samples/'+k+'/'+m+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((res,rej)=>LIVE.A.decodeAudioData(b,res,rej))).then(b=>[m,b]));
+ Promise.all(ps).then(a=>{SMP[k]=new Map(a)}).catch(()=>{SMPL[k]=0})}
+function smpPlay(t,m,P,dest,v,len){
+ const A=X.A,mp=SMP[P.k];let best=0,bd=999;mp.forEach((b,k)=>{const d=Math.abs(k-m);if(d<bd){bd=d;best=k}});
+ const s=A.createBufferSource(),g=A.createGain(),buf=mp.get(best),rate=2**((m-best)/12);s.buffer=buf;s.playbackRate.value=rate;
+ const pk=Math.max(.0002,v*P.g*2),end=t+Math.max(len,.06),rel=Math.max(.06,P.r*.6),last=t+buf.duration/rate;
+ g.gain.setValueAtTime(pk,t);g.gain.setValueAtTime(pk,end);g.gain.setTargetAtTime(.0001,end,rel/3);
+ s.connect(g);g.connect(dest);s.start(t);s.stop(Math.min(end+rel*2,last))}
 function inst(t,m,P,dest,v,len,cut){
+ if(REAL){if(SMP[P.k])return smpPlay(t,m,P,dest,v,len);smpLoad(P.k)}
  const A=X.A,f0=hz(m),g=A.createGain(),f=A.createBiquadFilter(),pk=Math.max(.0002,v*P.g),end=t+Math.max(len,P.a+.02),stop=end+P.r*4+.05;
  f.type='lowpass';f.Q.value=1;const c0=Math.min(P.cut,cut*2.4);f.frequency.setValueAtTime(c0,t);
  if(P.cutTo){const c1=Math.min(P.cutTo,cut*2.4);if(P.rise){f.frequency.setValueAtTime(c1*.4,t);f.frequency.setTargetAtTime(c1,t,P.ct)}else f.frequency.setTargetAtTime(c1,t+P.a,P.ct)}
@@ -1494,9 +1508,14 @@ const NM=['ド','ド♯','レ','レ♯','ミ','ファ','ファ♯','ソ','ソ♯
 const nn=m=>(m<60?'低い':m>=72?'高い':'')+NM[m%12];
 let ac,mg,bus,live=[];
 const stopAll=()=>{if(!ac)return;const t=ac.currentTime;if(bus){bus.gain.setTargetAtTime(0,t,.02);live.forEach(o=>{try{o.stop(t+.15)}catch(e){}})}live=[];bus=ac.createGain();bus.connect(mg)};
-const A=()=>{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();mg=ac.createGain();mg.gain.value=.55;const c=ac.createDynamicsCompressor();mg.connect(c);c.connect(ac.destination);stopAll()}if(ac.state!=='running')ac.resume();return ac};
+let PN=null;
+const A=()=>{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();mg=ac.createGain();mg.gain.value=.55;const c=ac.createDynamicsCompressor();mg.connect(c);c.connect(ac.destination);stopAll();
+ if(localStorage.getItem('musi-real')!=='0'){const ps=[];for(let m=36;m<=93;m+=3)ps.push(fetch('samples/'+(m<48?'ebass':'piano')+'/'+m+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((res,rej)=>ac.decodeAudioData(b,res,rej))).then(b=>[m,b]));Promise.all(ps).then(a=>{PN=new Map(a)}).catch(()=>{})}}
+ if(ac.state!=='running')ac.resume();return ac};
 const hz=m=>440*2**((m-69)/12);
-function note(t,m,d,g=.3){const o=ac.createOscillator(),o2=ac.createOscillator(),g2=ac.createGain(),f=ac.createBiquadFilter(),e=ac.createGain();
+function note(t,m,d,g=.3){
+ if(PN){let b=0,bd=999;PN.forEach((x,k)=>{if((m<48)===(k<48)&&Math.abs(k-m)<bd){bd=Math.abs(k-m);b=k}});if(bd<999){const s=ac.createBufferSource(),e=ac.createGain(),buf=PN.get(b),r=2**((m-b)/12);s.buffer=buf;s.playbackRate.value=r;e.gain.setValueAtTime(g*1.1,t);e.gain.setValueAtTime(g*1.1,t+d);e.gain.setTargetAtTime(.0001,t+d,.08);s.connect(e);e.connect(bus);s.start(t);s.stop(Math.min(t+d+.4,t+buf.duration/r));live.push(s);return}}
+ const o=ac.createOscillator(),o2=ac.createOscillator(),g2=ac.createGain(),f=ac.createBiquadFilter(),e=ac.createGain();
  o.type='triangle';o2.type='sine';o.frequency.value=hz(m);o2.frequency.value=hz(m)*2;g2.gain.value=.22;
  f.type='lowpass';f.frequency.value=Math.min(9000,hz(m)*7);o.connect(f);o2.connect(g2);g2.connect(f);f.connect(e);e.connect(bus);
  e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(g,t+.01);e.gain.exponentialRampToValueAtTime(g*.4,t+Math.max(.05,Math.min(.4,d)));e.gain.exponentialRampToValueAtTime(.0005,t+d+.25);
